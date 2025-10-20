@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brigada Capibara – Reloaded v2.3 (PWA)</title>
+<meta name="theme-color" content="#0d47a1" />
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+  :root{ --bg:#f7fbff; --panel:#ffffff; --accent:#2e7d32; --accent2:#1565c0; --text:#17324d; --muted:#6b7f99; }
+  html,body{height:100%; margin:0; font-family: ui-sans-serif, system-ui, Segoe UI, Roboto, Arial; color:var(--text); background:linear-gradient(180deg,#e8f3ff,#f7fbff);} 
+  header{padding:12px 16px; background:#0d47a1; color:#fff; display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:space-between}
+  header .title{display:flex; flex-direction:column}
+  header h1{font-size:1.1rem; margin:0;}
+  header .subtitle{font-size:.9rem; opacity:.9}
+  main{display:grid; grid-template-columns: 360px 1fr; gap:16px; padding:16px;}
+  @media (max-width: 900px){ main{grid-template-columns:1fr;} }
+  .card{background:var(--panel); border-radius:14px; box-shadow:0 6px 18px rgba(0,0,0,.08); padding:14px}
+  h2{font-size:1rem; margin:0 0 8px 0}
+  .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  input, select, button{font-size:14px}
+  button{background:var(--accent2); color:white; border:none; padding:8px 12px; border-radius:10px; cursor:pointer}
+  button.secondary{background:#455a64}
+  button.ghost{background:transparent; color:#0d47a1; border:1px solid #90caf9}
+  button:disabled{opacity:.5; cursor:not-allowed}
+  .pill{background:#e3f2fd; padding:4px 8px; border-radius:999px; font-size:12px}
+
+  .board-wrap{position:relative; overflow:hidden}
+  .legend{display:flex; gap:8px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-bottom:8px}
+  .legend span{display:flex; gap:6px; align-items:center}
+  .cell{width:48px; height:48px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:11px; color:#0a2a43; position:relative;}
+  .grid{position:relative; display:grid; grid-auto-rows:48px; gap:6px; padding:8px; background:#ffffffc0; border-radius:14px; overflow:auto; border:2px solid #a5d6a7}
+  .blue{outline:2px solid #1e88e5}
+  .green{outline:2px solid #2e7d32}
+  .special{box-shadow: inset 0 0 0 3px #ff7043}
+  .special-icon{position:absolute; bottom:2px; right:4px; font-size:14px}
+
+  /* Inicio / Meta */
+  .start{ outline:3px solid #43a047; background:linear-gradient(180deg,#e8f5e9,#ffffff); }
+  .finish{ outline:3px solid #7e57c2; background:linear-gradient(180deg,#ede7f6,#ffffff); }
+  .start::after{ content:'Inicio'; position:absolute; top:-18px; left:50%; transform:translateX(-50%); font-size:10px; color:#2e7d32; background:#e8f5e9; padding:1px 6px; border-radius:999px; border:1px solid #a5d6a7 }
+  .finish::after{ content:'Meta'; position:absolute; top:-18px; left:50%; transform:translateX(-50%); font-size:10px; color:#4a148c; background:#ede7f6; padding:1px 6px; border-radius:999px; border:1px solid #a5d6a7 }
+
+  /* Destino resaltado */
+  .dest-highlight{ outline:3px solid #ffb300; box-shadow:0 0 0 6px rgba(255,179,0,.25); position:relative; animation:pulse 1.2s ease-out 2 }
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,179,0,.5)}70%{box-shadow:0 0 0 12px rgba(255,179,0,0)}100%{box-shadow:0 0 0 0 rgba(255,179,0,0)}}
+
+  /* Badges persistentes */
+  #tokenLayer{ position:absolute; inset:0; pointer-events:none; z-index:999; }
+  .badge{ position:absolute; transform:translate(-50%,-50%); transition:left .28s ease, top .28s ease; }
+  .badge .chip{ display:flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; background:#0d47a1; color:#fff; font-size:12px; box-shadow:0 2px 6px rgba(0,0,0,.25) }
+  .badge .dot{ width:16px; height:16px; border-radius:50%; box-shadow:0 0 0 2px #fff inset }
+  .token{ z-index:2; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1>Brigada Capibara – Reloaded <span class="pill">v2.3 (PWA)</span></h1>
+    <div class="subtitle">Badges persistentes · Destino resaltado · <strong>Inicio/Meta marcados</strong></div>
+  </div>
+  <div class="install-banner" id="installBanner" style="display:none; gap:8px; align-items:center;">
+    <span class="pill">Instala la app para usarla sin navegador</span>
+    <button id="installBtn" class="ghost">Instalar</button>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <h2>Configuración & Jugadores</h2>
+    <div class="row">
+      <input id="playerName" placeholder="Nombre del jugador" />
+      <select id="charSelect">
+        <option value="Capi-Valiente">Capi-Valiente</option>
+        <option value="Capi-Amable">Capi-Amable</option>
+        <option value="Capi-Escucha">Capi-Escucha</option>
+        <option value="Capi-Creativo">Capi-Creativo</option>
+        <option value="Capi-Líder">Capi-Líder</option>
+      </select>
+      <button id="addPlayer">Añadir jugador</button>
+    </div>
+    <div class="players" id="players"></div>
+
+    <h2 style="margin-top:10px">Ajustes</h2>
+    <div class="row">
+      <label><input type="checkbox" id="fastMode"> Modo rápido (24 casillas)</label>
+      <label><input type="checkbox" id="soundOn" checked> Sonido</label>
+      <label><input type="checkbox" id="moreCards" checked> Mazo extendido (30 + 30)</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="optBadges" checked> Badges persistentes</label>
+      <label><input type="checkbox" id="optHighlight" checked> Resaltar casilla destino</label>
+      <label><input type="checkbox" id="optDiceInBadge" checked> Mostrar 🎲 en badge</label>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <button id="startBtn">Iniciar partida</button>
+      <button id="rollBtn" disabled>🎲 Lanzar dado</button>
+      <button id="useAbilityBtn" class="secondary" disabled>✨ Usar habilidad</button>
+      <button id="howBtn" class="ghost">¿Cómo se juega?</button>
+    </div>
+
+    <h2 style="margin-top:14px">Mano de Cartas (jugador actual)</h2>
+    <div id="hand" class="hand" style="display:flex; gap:6px; flex-wrap:wrap"></div>
+
+    <h2 style="margin-top:14px">Registro</h2>
+    <div id="log" class="log" style="height:160px; overflow:auto; background:#f9fbfd; border:1px solid #e0e7ef; border-radius:10px; padding:8px; font-size:12px"></div>
+  </section>
+
+  <section class="card board-wrap">
+    <h2>Tablero – Recorrido por la escuela</h2>
+    <div class="legend">
+      <span><span class="cell blue" style="width:16px;height:16px"></span> Azul: Situación</span>
+      <span><span class="cell green" style="width:16px;height:16px"></span> Verde: Reacción</span>
+      <span><span class="cell start" style="width:16px;height:16px"></span> Inicio</span>
+      <span><span class="cell finish" style="width:16px;height:16px"></span> Meta</span>
+      <span><span class="cell special" style="width:16px;height:16px"></span> Especial</span>
+    </div>
+    <div id="grid" class="grid"></div>
+    <div id="tokenLayer"></div>
+    <div class="row" style="margin-top:10px">
+      <div class="pill" id="turnInfo">Turno: —</div>
+      <div class="pill" id="meter"></div>
+    </div>
+  </section>
+</main>
+<div class="footer" style="padding:10px 16px; text-align:center; color:#607d8b">PWA lista · Offline · GitHub Pages · v2.3</div>
+
+<script>
+(function(){
+  // ======= PWA Install Flow (new SW path) =======
+  let deferredPrompt = null;
+  const installBanner = document.getElementById('installBanner');
+  const installBtn = document.getElementById('installBtn');
+  window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); deferredPrompt = e; installBanner.style.display='flex'; });
+  installBtn?.addEventListener('click', async ()=>{ if(!deferredPrompt) return; deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice; if(outcome==='accepted'){ installBanner.style.display='none'; } deferredPrompt=null; });
+  if('serviceWorker' in navigator){ navigator.serviceWorker.register('./service-worker-v23.js'); }
+
+  // ======= Audio =======
+  let audioCtx=null; let soundEnabled=true;
+  function beep(freq=660, dur=120, vol=0.06){ if(!soundEnabled) return; if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.frequency.value=freq; o.type='sine'; g.gain.value=vol; o.connect(g); g.connect(audioCtx.destination); o.start(); setTimeout(()=>{o.stop();}, dur); }
+  const sfx = { dice: ()=>{ beep(660,90); setTimeout(()=>beep(880,90),100); }, coin: ()=>{ beep(880,70); setTimeout(()=>beep(1320,70),80); }, lose: ()=>{ beep(320,160); setTimeout(()=>beep(240,180),170); }, win: ()=>{ beep(880,120); setTimeout(()=>beep(1040,120),140); setTimeout(()=>beep(1320,160),320); } };
+
+  // ======= SVG avatars (inline data URIs) =======
+  const AVATARS = {
+    'Capi-Valiente': 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" ry="18" fill="#ffe0b2"/><ellipse cx="50" cy="62" rx="34" ry="26" fill="#8d6e63"/><circle cx="38" cy="50" r="6" fill="#000"/><circle cx="62" cy="50" r="6" fill="#000"/><path d="M40 68 q10 10 20 0" stroke="#000" stroke-width="3" fill="none"/><path d="M12 36 L50 6 L88 36 L70 36 L50 26 L30 36 Z" fill="#d32f2f" opacity="0.85"/></svg>',
+    'Capi-Amable': 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" ry="18" fill="#e0f7fa"/><ellipse cx="50" cy="62" rx="34" ry="26" fill="#8d6e63"/><circle cx="38" cy="50" r="6" fill="#000"/><circle cx="62" cy="50" r="6" fill="#000"/><path d="M40 68 q10 10 20 0" stroke="#000" stroke-width="3" fill="none"/><path d="M50 18 c12 -12 32 6 0 24 c-32 -18 -12 -36 0 -24z" fill="#ec407a" opacity="0.9"/></svg>',
+    'Capi-Escucha': 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" ry="18" fill="#e3f2fd"/><ellipse cx="50" cy="62" rx="34" ry="26" fill="#8d6e63"/><circle cx="38" cy="50" r="6" fill="#000"/><circle cx="62" cy="50" r="6" fill="#000"/><path d="M40 68 q10 10 20 0" stroke="#000" stroke-width="3" fill="none"/><rect x="18" y="20" width="64" height="18" rx="8" fill="#42a5f5"/></svg>',
+    'Capi-Creativo': 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" ry="18" fill="#f3e5f5"/><ellipse cx="50" cy="62" rx="34" ry="26" fill="#8d6e63"/><circle cx="38" cy="50" r="6" fill="#000"/><circle cx="62" cy="50" r="6" fill="#000"/><path d="M40 68 q10 10 20 0" stroke="#000" stroke-width="3" fill="none"/><circle cx="24" cy="24" r="8" fill="#f44336"/><circle cx="40" cy="20" r="8" fill="#ffeb3b"/><circle cx="56" cy="22" r="8" fill="#4caf50"/><circle cx="72" cy="26" r="8" fill="#29b6f6"/></svg>',
+    'Capi-Líder': 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" ry="18" fill="#fff3e0"/><ellipse cx="50" cy="62" rx="34" ry="26" fill="#8d6e63"/><circle cx="38" cy="50" r="6" fill="#000"/><circle cx="62" cy="50" r="6" fill="#000"/><path d="M40 68 q10 10 20 0" stroke="#000" stroke-width="3" fill="none"/><path d="M18 18 L38 14 L36 26 Z" fill="#ff9800"/><path d="M80 22 h-12 l-6 6 l6 6 h12 z" fill="#ff9800"/></svg>'
+  };
+
+  // ======= Cards (abreviadas) =======
+  const SITUACIONES_BASE = ['Un grupo se ríe de un compañero','Excluyen a alguien en el recreo','Burlas por su forma de vestir','Ignoran cuando pide ayuda','Difunden un rumor','Empujón en el pasillo'];
+  const REACCIONES_BASE = ['Valentía: defiende','Compasión: acompaña','Diálogo: media','Cooperación: incluye','Creatividad: propone','Testigo activo: informa'];
+
+  // ======= State =======
+  const $ = sel=>document.querySelector(sel);
+  const gridEl = $('#grid');
+  const logEl = $('#log');
+  const handEl = $('#hand');
+  const meterEl = $('#meter');
+  const playersEl = $('#players');
+  const state = { players:[], current:0, started:false, bullymetro:10, capiShield:false, roundUsed:{}, deckSitu:[], deckReac:[], boardSize:42, BOARD:[] };
+
+  function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } return a }
+  function log(msg){ const p=document.createElement('div'); p.textContent='• '+msg; logEl.prepend(p) }
+
+  // ======= Board =======
+  function buildBoard(){
+    const ZONES=['Aula','Recreo','Pasillo','Comedor','Cancha','Biblioteca','Salida'];
+    const total=state.boardSize; const perZone=Math.floor(total/ZONES.length);
+    const specials=(total===24)? {4:'Capi‑Rincón',9:'Capi‑Buzón',15:'Brigada',20:'Oro'} : {6:'Capi‑Rincón',13:'Capi‑Buzón',20:'Brigada',27:'Oro',34:'Capi‑Rincón'};
+    const BOARD=[]; gridEl.innerHTML='';
+    for(let i=0;i<total;i++){
+      const z=Math.min(ZONES.length-1, Math.floor(i/perZone));
+      const color=(i%2===0)?'blue':'green';
+      const d=document.createElement('div');
+      let extra='';
+      if(i===0) extra=' start';
+      if(i===total-1) extra+=' finish';
+      d.className='cell '+color+(specials[i]?' special':'')+extra;
+      d.dataset.idx=i; d.innerHTML=`<div>${ZONES[z]}</div>`+(specials[i]?`<div class="special-icon" title="${specials[i]}">⭐</div>`:'');
+      gridEl.appendChild(d);
+      BOARD.push({idx:i, zone:ZONES[z], css:d.className, type:color, special:specials[i]||null});
+    }
+    state.BOARD=BOARD;
+    const cols=Math.min(14, Math.max(8, Math.ceil(total/3)));
+    gridEl.style.gridTemplateColumns=`repeat(${cols}, 48px)`;
+    renderTokens(); redrawAllBadges();
+  }
+
+  // ======= Tokens =======
+  function renderTokens(){
+    document.querySelectorAll('.token').forEach(e=>e.remove());
+    state.players.forEach((p,pi)=>{
+      const cell=gridEl.querySelector(`[data-idx="${p.pos}"]`); if(!cell) return;
+      const rect=gridEl.getBoundingClientRect(); const cRect=cell.getBoundingClientRect();
+      const left=cRect.left-rect.left+gridEl.scrollLeft+6+(pi%3)*28; const top=cRect.top-rect.top+gridEl.scrollTop+6+Math.floor(pi/3)*28;
+      const t=document.createElement('div'); t.className='token'; t.title=`${p.name} – ${p.char}`;
+      t.style.position='absolute'; t.style.width='40px'; t.style.height='40px'; t.style.borderRadius='50%'; t.style.border='3px solid white'; t.style.boxShadow='0 1px 3px rgba(0,0,0,.25)';
+      t.style.backgroundImage=`url('${AVATARS[p.char]}')`; t.style.backgroundSize='cover'; t.style.left=left+'px'; t.style.top=top+'px'; t.style.zIndex='2';
+      gridEl.parentElement.appendChild(t);
+    });
+  }
+
+  // ======= Badges persistentes =======
+  function ensureTokenLayer(){ let layer = document.getElementById('tokenLayer'); if(!layer){ layer=document.createElement('div'); layer.id='tokenLayer'; document.querySelector('.board-wrap').appendChild(layer);} return layer; }
+  function playerColor(idx){ const COLORS=['#ff7043','#29b6f6','#66bb6a','#ab47bc','#ffa726']; return COLORS[idx%COLORS.length]; }
+  function cellClientCenter(cell){ const wrap=document.querySelector('.board-wrap'); const w=wrap.getBoundingClientRect(); const r=cell.getBoundingClientRect(); const x=(r.left-w.left)+gridEl.scrollLeft+r.width/2; const y=(r.top-w.top)+gridEl.scrollTop+r.height/2-18; return {x,y}; }
+  function upsertBadge(p, index, dice){
+    if(!$('#optBadges').checked) return; // respeta ajuste
+    const layer=ensureTokenLayer(); let node = layer.querySelector(`.badge[data-id="${p.id}"]`);
+    if(!node){ node=document.createElement('div'); node.className='badge'; node.dataset.id=p.id; node.innerHTML=`<div class=\"chip\"><span class=\"dot\"></span><span class=\"nm\"></span></div>`; layer.appendChild(node);} 
+    const nm = p.name + (dice && $('#optDiceInBadge').checked ? ` · 🎲${dice}` : '');
+    node.querySelector('.nm').textContent = nm;
+    node.querySelector('.dot').style.background = playerColor(index);
+    const cell=gridEl.querySelector(`[data-idx="${p.pos}"]`); if(!cell) return; const c=cellClientCenter(cell); node.style.left=c.x+'px'; node.style.top=c.y+'px';
+  }
+  function redrawAllBadges(){ if(!$('#optBadges').checked) return; if(!state.players) return; state.players.forEach((p,i)=> upsertBadge(p,i)); }
+
+  // ======= Destino resaltado =======
+  function highlightDest(idx){ if(!$('#optHighlight').checked) return; document.querySelectorAll('.dest-highlight').forEach(el=>el.classList.remove('dest-highlight')); const cell = document.querySelector(`[data-idx="${idx}"]`); if(!cell) return; cell.classList.add('dest-highlight'); setTimeout(()=>cell.classList.remove('dest-highlight'), 1500); }
+
+  // ======= UI helpers =======
+  function renderPlayers(){ playersEl.innerHTML=''; state.players.forEach((p,i)=>{ const row=document.createElement('div'); row.className='player'; row.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border:1px solid #e0e7ef;border-radius:10px;margin-top:6px'; row.innerHTML=`<div class=\"left\" style=\"display:flex;align-items:center;gap:8px\"><div class=\"token\" style=\"width:20px;height:20px;background-image:url('${AVATARS[p.char]}');background-size:cover;border-radius:50%\"></div><strong>${p.name}</strong> <span style=\"font-size:12px;color:#607d8b\">${p.char}</span></div><div style=\"font-size:12px;color:#607d8b\">💰 ${p.coins} · 📦 ${p.hand.length}</div>`; playersEl.appendChild(row); }); }
+  function renderMeter(){ meterEl.innerHTML='<strong>Bullymetro:</strong> ' + '🟢'.repeat(state.bullymetro) + '⚪'.repeat(10-state.bullymetro); }
+  function renderHand(){ handEl.innerHTML=''; const p=state.players[state.current]; if(!p){ handEl.textContent='—'; return } if(p.hand.length===0){ handEl.innerHTML='<div style="color:#6b7f99">Sin cartas. Caer en verde te da una Carta de Reacción.</div>'; return } p.hand.forEach((txt,idx)=>{ const c=document.createElement('div'); c.className='cardx'; c.style.cssText='border:2px dashed #90caf9;padding:8px;border-radius:10px;background:#fff;min-width:220px'; c.innerHTML=`<h4>Reacción</h4><div>${txt}</div>`; const b=document.createElement('button'); b.textContent='Usar'; b.onclick=()=>{ log(`${p.name} usa una carta: ${txt}`); p.hand.splice(idx,1); p.coins+=1; sfx.coin(); renderHand(); renderPlayers(); pendingPenalty=false; }; c.appendChild(b); handEl.appendChild(c); }); }
+  function updateUI(){ soundEnabled=$('#soundOn').checked; renderHand(); renderPlayers(); renderTokens(); redrawAllBadges(); renderMeter(); $('#turnInfo').textContent='Turno: '+(state.players[state.current]?.name||'—'); $('#useAbilityBtn').disabled=!state.started || !state.players[state.current] || !!state.roundUsed[state.players[state.current]?.id]; $('#rollBtn').disabled=!state.started; }
+
+  function endCheck(){ const allAtEnd=state.players.every(p=>p.pos>=state.BOARD.length-1); if(state.bullymetro<=0){ sfx.lose(); alert('El Bullymetro llegó a 0.'); state.started=false; $('#rollBtn').disabled=true; return true;} if(allAtEnd){ if(state.bullymetro>=5){ sfx.win(); alert('¡Victoria en equipo!'); } else { alert('Llegaron, pero el Bullymetro está bajo. ¡A mejorar!'); } state.started=false; $('#rollBtn').disabled=true; return true;} return false; }
+  function drawSituacion(){ if(state.deckSitu.length===0) state.deckSitu=[...Sbase]; shuffle(state.deckSitu); return state.deckSitu.pop(); }
+  function drawReaccion(){ if(state.deckReac.length===0) state.deckReac=[...Rbase]; shuffle(state.deckReac); return state.deckReac.pop(); }
+
+  // ======= Eventos =======
+  let pendingPenalty=false;
+  $('#addPlayer').onclick=()=>{ if(state.started) return; if(state.players.length>=5){ alert('Máximo 5 jugadores.'); return } const name=($('#playerName').value||('Jugador '+(state.players.length+1))).trim(); const ch=$('#charSelect').value; const id=Math.random().toString(36).slice(2,8); state.players.push({id,name,char:ch,pos:0,coins:0,hand:[]}); updateUI(); };
+  $('#startBtn').onclick=()=>{ if(state.players.length<2){ alert('Agrega al menos 2 jugadores.'); return } state.started=true; state.bullymetro=10; state.capiShield=false; state.current=0; state.roundUsed={}; pendingPenalty=false; state.boardSize=$('#fastMode').checked?24:42; const useExtended=$('#moreCards').checked; window.Sbase=SITUACIONES_BASE.slice(0, useExtended?Math.min(30,SITUACIONES_BASE.length):Math.min(12,SITUACIONES_BASE.length)); window.Rbase=REACCIONES_BASE.slice(0, useExtended?Math.min(30,REACCIONES_BASE.length):Math.min(12,REACCIONES_BASE.length)); state.deckSitu=[...Sbase]; state.deckReac=[...Rbase]; shuffle(state.deckSitu); shuffle(state.deckReac); buildBoard(); log('¡Inicio de partida! Bullymetro en 10.'); updateUI(); };
+  $('#rollBtn').onclick=()=>{ if(!state.started) return; const p=state.players[state.current]; const roll=Math.floor(Math.random()*6)+1; sfx.dice(); log(`${p.name} lanzó el dado: ${roll}`); p.pos=Math.min(p.pos+roll, state.BOARD.length-1); renderTokens(); upsertBadge(p, state.current, roll); redrawAllBadges(); highlightDest(p.pos); // destino
+    const cell=state.BOARD[p.pos]; if(cell.special) applySpecial(cell,p); if(cell.type==='green'){ const card=drawReaccion(); p.hand.push(card); log(`${p.name} cayó en verde y obtuvo una Carta de Reacción.`);} else { const s=drawSituacion(); log(`Situación: ${s} — Juega una carta o perderán 1 canica.`); pendingPenalty=true; setTimeout(()=>{ if(pendingPenalty){ if(state.capiShield){ state.capiShield=false; log('Capi‑Buzón evitó la pérdida.'); } else { state.bullymetro--; log('No se jugó carta. Bullymetro -1.'); sfx.lose(); } pendingPenalty=false; updateUI(); if(endCheck()) return; } }, 3400);} if(endCheck()) return; state.current=(state.current+1)%state.players.length; if(state.current===0){ state.roundUsed={}; log('Nueva ronda: habilidades recargadas.'); } updateUI(); };
+  $('#useAbilityBtn').onclick=()=>{ const p=state.players[state.current]; if(state.roundUsed[p.id]) return; switch(p.char){ case 'Capi-Valiente': state.capiShield=true; log('Capi‑Valiente: protección activa.'); break; case 'Capi-Amable': p.coins+=1; log('Capi‑Amable: +1 Capi‑Moneda'); sfx.coin(); break; case 'Capi-Escucha': if(pendingPenalty){ pendingPenalty=false; p.coins+=1; log('Capi‑Escucha: evita penalización y gana 1 moneda.'); sfx.coin(); } else { log('Capi‑Escucha listo para mediar.'); } break; case 'Capi-Creativo': state.players.forEach(x=>x.coins+=1); log('Capi‑Creativo: todos +1 moneda.'); sfx.coin(); break; case 'Capi-Líder': const target=state.players.length>1? state.players[(state.current+1)%state.players.length]:null; if(target){ target.pos=Math.min(target.pos+1, state.BOARD.length-1); log(`Capi‑Líder motiva a ${target.name}: avanza 1 casilla.`); renderTokens(); redrawAllBadges(); } break; } state.roundUsed[p.id]=true; updateUI(); };
+
+  function applySpecial(cell, player){ switch(cell.special){ case 'Capi‑Rincón': state.players.forEach(p=>p.coins+=1); log('Capi‑Rincón: todos +1 Capi‑Moneda.'); sfx.coin(); break; case 'Capi‑Buzón': state.capiShield=true; log('Capi‑Buzón: protección para la próxima canica.'); break; case 'Brigada': const others=state.players.filter(p=>p!==player); if(others.length>0){ others[0].pos=Math.min(others[0].pos+2, state.BOARD.length-1); log(`Brigada Visitante: ${others[0].name} avanza 2 casillas.`); renderTokens(); redrawAllBadges(); } break; case 'Oro': state.bullymetro=Math.min(10, state.bullymetro+1); log('Bullymetro de Oro: +1 canica.'); sfx.coin(); break; } }
+
+  window.addEventListener('resize', ()=>{ renderTokens(); redrawAllBadges(); });
+  gridEl.addEventListener('scroll', ()=>{ renderTokens(); redrawAllBadges(); });
+
+  // init
+  buildBoard(); renderMeter();
+})();
+</script>
+</body>
+</html>
